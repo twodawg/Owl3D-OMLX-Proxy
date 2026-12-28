@@ -1,8 +1,8 @@
 # omlx-anthropic-proxy
 
 A tiny, dependency-free shim that lets Anthropic-Messages-API clients — such as
-[Owl3D](https://github.com/owl3d)'s assistant — talk to a
-[OLMX](https://github.com/lnpq624/omlx) local server while keeping
+Owl3D's assistant — talk to a
+[OLMX](https://github.com/jundot/omlx) local server while keeping
 **JSON-schema grammar enforcement** that OLMX's native `/v1/messages`
 endpoint does not provide.
 
@@ -34,12 +34,24 @@ mapped status codes, so client-side retry logic keeps working.
 
 - Python 3.9+ (standard library only — no pip installs)
 - A running OLMX server with a loaded model
+- OLMX installed with grammar support (`pip install 'omlx[grammar]'`) — without
+  it OLMX cannot compile schemas and enforcement degrades to prompt injection
 
 ## Setup
 
 ### 1. OLMX side
 
 Serve your model, then:
+
+- **Grammar support**: install the `grammar` extra so OLMX can compile JSON
+  schemas into constrained-decoding grammars:
+
+  ```bash
+  pip install 'omlx[grammar]'
+  ```
+
+  Without it OLMX logs `grammar-constrained decoding is unavailable` per
+  request and falls back to best-effort prompt injection.
 
 - **API key**: clients that validate the `sk-ant-` prefix (Owl3D does) need a
   sub key with that prefix:
@@ -121,7 +133,7 @@ itself is stateless and does not check keys.
 | Symptom | Likely cause |
 |---|---|
 | `401 authentication_error` from the proxy with a key that works against OLMX directly | The key string differs — compare OLMX's `Rejected API key (fp=…)` log fingerprint with `sha256` of candidate strings; pasted backticks/whitespace are the usual culprit |
-| Client reports `bad-json` / parse failures | Grammar not enforced: check OLMX logs for grammar fallback warnings, or that `output_config.format` reached the proxy |
+| Client reports `bad-json` / parse failures | Grammar not enforced: OLMX logs `grammar-constrained decoding is unavailable` when the `grammar` extra is missing (`pip install 'omlx[grammar]'`); also check that `output_config.format` reached the proxy |
 | `502` from the proxy | OLMX is not running at `PROXY_UPSTREAM` |
 | Model not found | Alias missing (OLMX side) or missing entry in `PROXY_MODEL_MAP` |
 
